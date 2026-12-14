@@ -15,6 +15,9 @@
 
 #include <chrono>
 #include <cmath>
+#ifndef M_PI  // not defined by every C library (e.g. zig/MinGW on Windows)
+#define M_PI 3.14159265358979323846
+#endif
 #include <cstdio>
 #include <memory>
 #include <string>
