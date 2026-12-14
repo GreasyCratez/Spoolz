@@ -1,0 +1,17 @@
+{
+  "name": "Spoolz",
+  "manufacturer": "GreasyCratez",
+  "version": "0.1.0",
+  "format": "vst2",
+  "kind": "instrument",
+  "uid": "Spol",
+  "numInputs": 0,
+  "numOutputs": 2,
+  "category": "Synth",
+  "file32": "VST/spoolz-arm32.so",
+  "file64": "VST/spoolz-arm64.so",
+  "description": "Tape-replay keyboard: every key plays its own 8-second strip of tape, synthesised here (nothing sampled). Three tracks on the frame (flute, strings, cello, choir, brass, vibes, reed, organ) and a Station selector that plays one track or the blend between two. The tape starts a touch late, wobbles with the capstan, sags flat under big chords, and stops dead at the end of the strip until you let go; the spring winds it back, and a key pressed before it is home plays from where the tape got to. Pitch (motor speed), Tone, Wow, Flutter, Drift, Sag, Wear, Hiss, Start, Return, Release, Mech, Bleed, Tape length, Keys (fold, varispeed or the real 35-note range), Velocity, Bend Range, Width, and a BENT page of transport bends.",
+  "author": "GreasyCratez",
+  "url": "",
+  "license": "MIT"
+}

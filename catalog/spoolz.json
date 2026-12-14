@@ -1,0 +1,22 @@
+{
+  "id": "spoolz",
+  "name": "Spoolz",
+  "author": "GreasyCratez",
+  "repo": "GreasyCratez/Spoolz",
+  "kind": "instrument",
+  "license": "MIT",
+  "summary": "A tape-replay keyboard, synthesised: every key plays its own 8-second strip of tape that starts a touch late, wobbles, sags flat under chords and stops dead at its end. Three tracks of flute, strings, cello, choir, brass, vibes, reed or organ, a station that blends two, wear, hiss, 24 programs and a circuit-bent BENT page.",
+  "style": "sampler-rompler",
+  "tags": [
+    "tape",
+    "wow-flutter",
+    "choir",
+    "strings",
+    "winds",
+    "vintage",
+    "lo-fi",
+    "circuit-bent"
+  ],
+  "min_os": "3.10.1",
+  "screenshot": "https://raw.githubusercontent.com/GreasyCratez/Spoolz/v0.1.0/docs/screenshots/spoolz.png"
+}

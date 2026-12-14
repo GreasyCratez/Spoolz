@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "spoolz",
+  "kind": "instrument",
+  "style": "sampler-rompler",
+  "family": "Synth",
+  "tags": [
+    "tape",
+    "wow-flutter",
+    "choir",
+    "strings",
+    "winds",
+    "vintage",
+    "lo-fi",
+    "circuit-bent"
+  ],
+  "clap": [
+    "instrument",
+    "synthesizer",
+    "stereo"
+  ],
+  "vst3": "Instrument|Synth"
+}
