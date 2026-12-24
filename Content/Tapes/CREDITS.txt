@@ -1,0 +1,15 @@
+SPOOLZ FACTORY TAPES
+Every sound here may be used in your own music, sold or not, without asking and without a credit.
+
+Flute, Three Violins, Cello, Brass, Clarinet, Orchestra
+  made from VSCO 2: Community Edition by Versilian Studios / Sam Gossner and its players.
+  Licence: CC0 1.0 (public domain).  versilian-studios.com/vsco-community
+Tenor Sax
+  made from VCSL, the Versilian Community Sample Library.
+  Licence: CC0 1.0 (public domain).  github.com/sgossner/VCSL
+Choir, High Choir, Vibes
+  computed for this plugin, voice by voice and bar by bar. No recording was used.
+Organ, Nylon Guitar
+  rendered from GreasyCratez Drawbarz and GreasyCratez Acousticz, which contain no samples.
+
+No recording of any tape keyboard, and no part of any tape library, was used.

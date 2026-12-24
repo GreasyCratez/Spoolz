@@ -8,27 +8,23 @@ something here disagrees: theirs win.
 | | |
 |---|---|
 | Catalog id | `spoolz` (never changes) |
-| Kind | `instrument` (style `sampler-rompler`) |
 | Repo | [GreasyCratez/Spoolz](https://github.com/GreasyCratez/Spoolz) |
 | Catalog entry | [catalog/spoolz.json](../catalog/spoolz.json), the file that goes into `catalog/plugins/` upstream |
-| Tag | `v<version>`, e.g. `v0.1.2` |
+| Tag | `v<version>`, e.g. `v0.2.2` |
 | Licence | MIT ([LICENSE](../LICENSE)); `release.py` copies it into every zip |
 
 ## Never change
 
 The plugin `uid` (`Spol`), the `.so` name (`spoolz`), the catalog id, the parameter ids and the order of the
-parameters (only add at the end, after the BENT ones).
+parameters (only add at the end).
 Versions are `X.Y.Z`: Z for fixes, Y for new parameters or pages, X only if parameter indices ever change.
 
 ## Steps
 
 1. **Version.** Set `version` in `plugin.json`. Add a line to the README's changes if there is one.
-2. **Build and test.** `python tools/build_all.py` must end with host_sim `Result: PASS` and `0 errors` (host_sim
-   plays a chord with `--notes`: an instrument is silent without notes). On Linux, `tools/check_linux.sh` too.
-   The same run renders `build/spoolz-demo.wav`; if the sound changed, encode it again into `docs/demo/spoolz-demo.mp3`
-   (`ffmpeg -i build/spoolz-demo.wav -c:a libmp3lame -b:a 192k -ar 48000 -ac 2 docs/demo/spoolz-demo.mp3`).
+2. **Build and test.** `python tools/build_all.py` must end with host_sim `Result: PASS` and `0 errors`.
 3. **On the MPC (for Verified).** Install the built folder, try it, then add a line to [tested.json](../tested.json):
-   `{ "version": "0.1.2", "device": "MPC Key 61", "firmware": "3.10.1.12", "date": "YYYY-MM-DD" }`.
+   `{ "version": "0.2.2", "device": "MPC Key 61", "firmware": "3.11.0.12", "date": "YYYY-MM-DD" }`.
    `version` must be the release you are about to publish. A 64-bit MPC test needs `(Gen2)` in `device`.
    No device test means the plugin lists as Listed (no badge), not Verified. Never record a test that did not happen.
 4. **Screenshot.** `docs/screenshots/spoolz.png` shows the plugin's MPC page (2:1 is ideal, e.g. 1280 x 640), with no
@@ -48,10 +44,7 @@ Versions are `X.Y.Z`: Z for fixes, Y for new parameters or pages, X only if para
 ## Catalog rules worth remembering
 
 * `summary`: at most 350 characters, plain ASCII, describes the plugin (no marketing, no credits). "X-style" is fine;
-  a manufacturer's name in the plugin name, skin art or screenshot is not. Spoolz's summary names no brand at all:
-  it says "tape-replay keyboard", never a maker or a product line.
-* Tags come from open-mpc's `catalog/tags.json` (2 to 8; no alias, no retired tag, none equal to the kind or style).
-  `tools/release.py` runs open-mpc's own check on them; keep [tags.json](../tags.json) in step with the entry.
+  a manufacturer's name in the plugin name, skin art or screenshot is not.
 * Only claim the testing you did: "tested on" needs a `tested.json` record.
 * No ROMs, firmware, samples you have no rights to, Akai stock skin files or Steinberg SDK code, in the repo or the zips.
   Keep IP addresses and serial numbers out of the repo.

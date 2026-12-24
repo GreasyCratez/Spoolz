@@ -1,17 +1,12 @@
 # Spoolz: design notes
 
-The name Spoolz is our proposal and is not confirmed yet. uid `Spol`, BENT rev GC-85.
+uid `Spol`, slug `spoolz`. 0.2.0 is a rewrite; it shares only the name, the uid and some of the motor model with 0.1.0.
 
-## Why this instrument
+## Why
 
-Gap check, 2026-12-14: OpenMPC (open-mpc/mpc-vst-plugins @346b868, 524 plugins), SampleMods (@ede2607) and the
-Z-Series list (@a9bae01) have no tape-replay keyboard. The nearest are ROMplers with choir and string patches, a FOF
-choir synth and a few presets called "Tape Flute" or "Tape Choir". None of them models what makes the instrument: a
-strip of tape per key, the hard stop at the end of the strip, the spring return, the start lag, the motor dragging
-under chords, and three tracks on one frame. Our own tape plugins (GenLoss, Tapewormz, Warpz) are effects.
-
-A capture (a Tone3000 or NAM model) can't hold an instrument like this: the sound depends on how long each key has
-been held, where its strip is, and how many other keys are down.
+0.1.0 synthesised its eight sounds, and they did not convince. The real machine is a sample player with a very
+particular transport, so 0.2.0 is one: real recordings on tape, and a transport modelled strip by strip. The second aim
+is the player's own sounds: the original needed 35 recordings per tape; here one is enough.
 
 ## Sources
 
@@ -28,77 +23,49 @@ been held, where its strip is, and how many other keys are down.
 
 The brand names in these sources stay out of the plugin, its skin and its presets.
 
-## What the machine does, and what we did
+## A tape (src/sp_tape.h)
+
+- 24 kHz, 16 bit, mono, up to 8 seconds, one strip for every third key: 12 strips for 35 keys. The engine bends a strip
+  by a semitone at most. About 4.6 MB a tape, three tapes in memory.
+- **Finding the pitch**: McLeod's method on several windows, with interpolated peak heights so that notes above 1 kHz
+  are not heard an octave low. The median wins; with too little agreement there is no
+  pitch, and a note name in the file name, or else C4, is the guess.
+- **Tape Speed** is a windowed-sinc resample. **Same Length** is a phase vocoder with locked peaks, then a resample.
+  **Keep Voice** moves the spectral envelope back to where it was. All three land within a few cents.
+- **Loops** are searched where the note is steady and crossfaded; plucks (they decay) are played once.
+- **Print colour**: level, a little saturation, tape top end.
+- A folder: every file is listened to. If most have a pitch, each key takes the nearest file. If not, one file a key,
+  from the lowest key up, unpitched.
+- The factory tapes go through the same code (`tools/print_tape.cpp`, `tools/make_tapes.py`).
+
+## The machine (src/sp_engine.h)
 
 | Machine | Spoolz |
 |---|---|
-| A strip per key, 8 s, stops dead | 128 strip states; TAPE 2 to 16 s (stock 8); each strip's recording ends 0.12 to 0.57 s before the strip (per key), so the last note fades on tape before the clunk. Digital silence after. |
-| Spring return | The strip winds back at RETURN × play speed. A key pressed mid-return plays from where the strip is. |
-| Pinch roller, start lag | START: the tape speed rises from 92 % (at full) with a time constant of 5 to 45 ms, plus a pad fade-in of 2 to 27 ms. |
-| Pressure pad lifts | RELEASE: 5 to 305 ms fade, squared taper. |
-| Motor drags under chords | SAG: 0.25 % × amount per engaged pad, rising in 0.25 s and recovering in 0.6 s. |
-| Wow, flutter, drift | Two slow sines (0.7 and 0.31 Hz, up to ±0.6 %), two fast ones (7.3 and 11.9 Hz plus noise, up to ±0.25 %), each pad's own pinch flutter, and a slow random drift (±0.5 %). |
-| Stations | A, A+B, B, B+C, C. A mix plays both tracks at 0.62 each, with a duller head. |
-| Crosstalk | BLEED: a cheap copy of the neighbouring track at 0.12 × amount. |
-| Worn tape | WEAR: head loss and drop-outs placed per 40 ms of tape, so the same strip drops out in the same places every play. |
-| 35 keys | KEYS: Fold, Vari (the end strip at another speed) or Real (silent). |
+| A strip per key, 8 s, stops dead | One reel state per key; Length 2 to 8 s, or Endless (loops). |
+| Spring return | The strip winds back at Return. A key pressed mid-return plays from where the strip is. |
+| Pinch roller, start lag | Start: the speed rises to nominal while the pad comes down. |
+| Motor drags under chords | Sag, per key that is down, with the flywheel's slow recovery. |
+| Wow, flutter, drift | Two slow and two fast sines, noise, a slow random walk, and each key's own pinch flutter. |
+| Heads between two tracks | Both tracks, duller; Blend leans. |
+| Crosstalk | Bleed: the neighbouring track, quiet and dull. |
+| Worn tape | Wear: head loss, and drop-outs seeded by key and place, so a strip drops out at the same spot every time. |
+| Clunks | Mechanics: key, pad, the end of the tape. |
 
-Values no source gives, and so **our reading**: RETURN (1 to 10 ×, default 5.5 ×), the start lag, the size and speed
-of SAG, the wow and flutter rates and depths, the recordings' tuning spread (±4 cents per key) and level spread
-(±1.2 dB per key).
+No source gives numbers for sag, start lag, return speed or the wow rates: those are our reading.
 
-## The recordings
+BENT: Capstan (the motor hunts), Spring (does not pull home), Stretch (sags towards the end), Splice (joins that jump),
+Azimuth (a comb), Magnet (each pass wipes a little; Bend on Stock restores it), Motor (mains, battery, crank).
 
-All eight are synthesised in tape time: oscillator phases advance by the tape speed and filter cutoffs scale with it,
-so a faster tape raises the pitch, the vibrato and the formants together, as a real tape does.
+## Threads
 
-* Flute: alto below C4 (+7 cents), concert above (−2 cents); three harmonics, breath and a chiff.
-* Strings: an octave up, three detuned saws, body formants at 290, 1050 and 2900 Hz.
-* Cello: an octave down; double bass below C3.
-* Choir: "ah" formants at 760, 1180 and 2750 Hz; women thinner on low keys; the men an octave down from G#4 up.
-* Brass: a 35-cent scoop and a filter that opens with the envelope.
-* Vibes: partials at 1, 3.98 and 9.94 with their own decays, and the motor tremolo (5.1 to 5.6 Hz).
-* Reed: a filtered square. Organ: four harmonics and a key chiff.
-
-No commercial sample library was used, sampled or measured.
-
-## BENT (REV GC-85)
-
-Eight bends, appended after the stock parameters, all 0 (Off) by default, each with its own random generator. With
-Bend Off the output is bit-identical to stock whatever the other bends say (tested).
-
-| Bend | What we change |
-|---|---|
-| Capstan | Speed hunting and much harder sag. |
-| Spring | The strip stops short of home, so the next play starts part-way in. |
-| Stretch | Strips sag flat and crinkle towards their end. |
-| Splice | Jump-backs at splices along the strip. |
-| Azimuth | A short comb (128 samples), a dull top and more bleed. |
-| Magnet | Every play erases its strip a little more, until the plugin reloads (or Magnet goes to 0). |
-| Motor | AC (stock), DC (ripple, more drift), Crank (a hand on the flywheel). |
-| Bend | The master switch. |
-
-## Levels (house rule)
-
-Every program renders finite, under full scale, not silent, and left and right within 2.5 dB of each other: RMS
-−21 to −27 dBFS, peaks −5 to −11 dBFS on the test chord. The output runs through a DC block and a soft ceiling
-(linear to 0.7, bending towards 0.98).
-
-## CPU
-
-16 voices, control rate every 32 samples with linear ramps, polyBLEP oscillators, a polynomial sine, and one sin/cos
-pair for the harmonic recordings. Anti-denormal noise and clamps keep released voices cheap.
-
-16 keys held on A+B (two full recordings each, organ and flute): 10 s of stereo in 0.65 to 0.69 s on one 2.1 GHz Xeon
-core, about 7 %. host_sim on the native build: about 0.6 % per block. Not measured on the MPC yet.
-
-## Builds
-
-The MPC builds (armv7, aarch64) use the SDK's Zig toolchain, which `tools/build.py` installs into
-`.sdk-tools/zigenv`. On this build machine that install waits on the user's yes, so only the native build and the
-offline tests have run.
+Host threads only mark work. A worker reads files, listens and prints, then hands a finished tape to the audio thread
+through `pending_ -> incoming_ -> playing_ -> retired_`; the audio thread never allocates, locks or frees. A key that is
+down keeps its old tape until it is let go.
 
 ## Face
 
-PANEL (the console), TAPE (the transport) and BENT (the bent board). Ivory and walnut, bakelite knobs, one burnt
-orange accent; BENT drawn by `tools/bent_board.py` with `tools/bent_spec.py`. Previews in `docs/skin-preview/`.
+White painted cabinet, brushed silver plates with black engraving, black knobs with spun silver tops, a black pointer
+knob for the Station, a red jewel. CONSOLE has the lid off. `tools/panel_geom.py` holds every position; the print, the
+Blender bake and the skin read it. The keys and tapes on CONSOLE are 35 display parameters (0 at rest, 1 to 20 the place
+of the tape), reported about 12 times a second and at most 8 a block.

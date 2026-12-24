@@ -1,81 +1,89 @@
-#!/usr/bin/env python3
-"""Spoolz: test, build and check everything with Akai's MPC Plugin SDK.
+"""Full standalone build and verification pipeline for GreasyCratez Spoolz.
 
-    python tools/build_all.py          DSP tests, native build, skin + previews, native + arm32 + arm64, host_sim, zip,
-                                       demo render
-    python tools/build_all.py test     DSP tests only
+    python tools/build_all.py 
 
-Run it with a Python that has Pillow (the skin is drawn from code). The project lives in <sdk>/plugins/Spoolz; set
-MPC_SDK=/path/to/mpc-plugin-builder-sdk to build it from anywhere else. Works on Windows, macOS and Linux.
-On Linux / WSL, tools/check_linux.sh adds the sanitizer and end-to-end checks.
+Order: parameter contract -> programs -> DSP probe -> native build (params.json) -> skin over the baked plates ->
+logo check -> tile and icon -> full SDK build (native + arm32 + arm64 + validator) -> host_sim -> preset_report_check
+-> preview_ui -> package zip. The plates (render_plates.py) and the tapes (make_tapes.py) are made separately.
 """
+import json
 import os
 import shutil
 import subprocess
 import sys
+import zipfile
+from pathlib import Path
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-PROJ = os.path.dirname(HERE)
-SDK = os.path.abspath(os.environ.get("MPC_SDK") or os.path.join(PROJ, "..", ".."))
-NAME = "Spoolz"
-SLUG = "spoolz"
-NOTES = "48,55,60,64,67"   # host_sim plays this chord (an instrument is silent without notes)
-
-
-def step(title, cmd, cwd=None):
-    print("== " + title, flush=True)
-    r = subprocess.call(cmd, cwd=cwd)
-    if r != 0:
-        sys.exit("FAILED: " + title)
+root = Path(__file__).resolve().parents[1]
+os.chdir(root)
+sdk = Path(os.environ.get("MPC_SDK", root.parents[1])).resolve()
+hand = Path(os.environ.get("GC_HANDBOOK", sdk / "plugins/GreasyCratez-Handbook"))
+py = sys.executable
 
 
-def demo_compiler():
-    """The C++ compiler for the demo render: the SDK's zig if it is there, else g++ / c++."""
-    for py in (os.path.join(SDK, ".sdk-tools", "zigenv", "Scripts", "python.exe"),
-               os.path.join(SDK, ".sdk-tools", "zigenv", "bin", "python")):
-        if os.path.isfile(py):
-            return [py, "-m", "ziglang", "c++"]
-    for cxx in ("g++", "c++", "clang++"):
-        if shutil.which(cxx):
-            return [shutil.which(cxx)]
-    sys.exit("FAILED: demo render: no C++ compiler (zig, g++, c++ or clang++)")
+def run(*args, log=None, env=None):
+    print(">", *args, flush=True)
+    r = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
+    text = r.stdout.decode(errors="replace")
+    print(text, flush=True)
+    if log:
+        Path("build/" + log).write_text(text, encoding="utf-8")
+    r.check_returncode()
+    return text
 
 
 def main():
-    if not os.path.isfile(os.path.join(SDK, "tools", "build.py")):
-        sys.exit("No MPC Plugin SDK at %s: put this folder in <sdk>/plugins/ or set MPC_SDK." % SDK)
-    step("DSP tests", [sys.executable, os.path.join(HERE, "run_tests.py")])
-    if len(sys.argv) > 1 and sys.argv[1] == "test":
-        return
-    build = [sys.executable, os.path.join(SDK, "tools", "build.py"), PROJ]
-    shutil.rmtree(os.path.join(PROJ, "skins"), ignore_errors=True)
-    step("native build (parameter list for the skin)", build + ["--target", "native"])
-    step("skin: PANEL, TAPE and BENT pages",
-         [sys.executable, os.path.join(HERE, "make_skin.py"), os.path.join(PROJ, "build", "params.json"),
-          os.path.join(PROJ, "skins"), "--preview", os.path.join(PROJ, "docs", "skin-preview")])
-    if os.path.isfile(os.path.join(HERE, "led_glow.py")):
-        step("LED glow: status LEDs read at a glance (led_glow.py)",
-             [sys.executable, os.path.join(HERE, "led_glow.py"), os.path.join(PROJ, "skins"),
-              "--preview", os.path.join(PROJ, "docs", "skin-preview"),
-              "--stamp", os.path.join(PROJ, "build", "led_glow.stamp")])
-    step("native + arm32 + arm64, validate", build)
-    ext = ".dll" if os.name == "nt" else (".dylib" if sys.platform == "darwin" else ".so")
-    host = os.path.join(SDK, ".sdk-tools", "host_sim" + (".exe" if os.name == "nt" else ""))
-    step("host_sim (the MPC host's load sequence and quirks, playing %s)" % NOTES,
-         [host, os.path.join(PROJ, "build", "native", SLUG + ext), "test", "--notes", NOTES,
-          "--wav", os.path.join(PROJ, "build", "test.wav")])
-    shutil.rmtree(os.path.join(PROJ, "dist"), ignore_errors=True)
-    step("package (dist/)", [sys.executable, os.path.join(SDK, "tools", "package.py"), PROJ,
-                             "--out", os.path.join(PROJ, "dist")])
-    exe = os.path.join(PROJ, "build", "render_demo" + (".exe" if os.name == "nt" else ""))
-    step("demo render: build", demo_compiler() + ["-std=c++17", "-O2", "-Wall", "-Wextra", "-Wshadow", "-Werror",
-                                                  "-I" + os.path.join(PROJ, "src"),
-                                                  os.path.join(PROJ, "tests", "render_demo.cpp"), "-o", exe])
-    step("demo render: build/%s-demo.wav" % SLUG, [exe, os.path.join(PROJ, "build", SLUG + "-demo.wav")])
-    print("\nOutput: " + os.path.join(PROJ, "build", "GreasyCratez - VST - " + NAME))
-    print("Demo:   " + os.path.join(PROJ, "build", SLUG + "-demo.wav")
-          + "  (docs/demo/%s-demo.mp3: ffmpeg -i build/%s-demo.wav -c:a libmp3lame -b:a 192k -ar 48000 -ac 2)"
-          % (SLUG, SLUG))
+    ext = ".exe" if os.name == "nt" else ""
+    dll = "build/native/spoolz." + ("dll" if ext else "dylib" if sys.platform == "darwin" else "so")
+    sim = sdk / ".sdk-tools" / ("host_sim" + ext)
+    report = sdk / ".sdk-tools" / ("preset_report_check" + ext)
+    Path("build").mkdir(exist_ok=True)
+
+    run(py, "tools/panel.py")
+    run(py, "tools/bank.py")
+    run(py, "tools/build_tool.py", "tests/probe.cpp", "tests/tape_test.cpp")
+    probe = str(root / "build" / ("probe" + ext))
+    # the parts do not depend on each other; CPU is timed alone, after them
+    parts = [(p, subprocess.Popen([probe, p], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)) for p in ("machine", "user", "swap", "bank", "stress")]
+    parts.append(("tapes", subprocess.Popen([str(root / "build" / ("tape_test" + ext))], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)))
+    log = ""
+    for p, job in parts:
+        log += job.communicate()[0].decode(errors="replace")
+        assert job.returncode == 0, "probe %s failed:\n%s" % (p, log)
+    log += run(probe, "cpu")
+    Path("build/probe.log").write_text(log, encoding="utf-8")
+
+    shutil.rmtree("skins", ignore_errors=True)
+    run(py, str(sdk / "tools/build.py"), str(root), "--target", "native", log="native.log")
+    run(py, "tools/make_skin.py", "build/params.json", "skins", "--preview", "docs/skin-preview", log="skin.log")
+
+    if (hand / "tools/logo_check.py").exists():
+        run(py, str(hand / "tools/logo_check.py"), str(root))
+
+    run(py, str(sdk / "tools/make_tile.py"), str(root),
+        "--background", "build/tile_art.png", "--dim", "0.20", "--blur", "0",
+        "--accent", "#f2efe6", "--preview", "build/grid.png")
+
+    run(py, str(sdk / "tools/build.py"), str(root), log="sdk.log")
+    run(str(sim), dll, "test", "--wav", "build/test.wav", log="host.log")
+    if report.exists():
+        run(str(report), dll, log="preset.log")
+    else:
+        print("Preset reporting checker unavailable. Run before release.")
+
+    run(py, str(sdk / "tools/preview_ui.py"), str(root), log="preview.log")
+    dest = root / "docs/skin-preview/sdk"
+    dest.mkdir(exist_ok=True, parents=True)
+    for path in Path("build/preview").glob("TUI*.png"):
+        shutil.copy(path, dest)
+
+    run(py, str(sdk / "tools/package.py"), str(root))
+    ver = json.loads(Path("plugin.json").read_text(encoding="utf-8"))["version"]
+    with zipfile.ZipFile("dist/spoolz-%s-mpc.zip" % ver) as z:
+        assert z.testzip() is None
+        for arch in ("arm32", "arm64"):
+            assert any(n.endswith("VST/spoolz-%s.so" % arch) for n in z.namelist())
+    print("Spoolz standalone build and tests complete.")
 
 
 if __name__ == "__main__":

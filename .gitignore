@@ -1,2 +1,26 @@
 build/
 dist/
+skins/
+__pycache__/
+*.pyc
+release/
+backup/
+packs/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Copies of the SDK preview renders (tools/build_all.py regenerates them)
+docs/skin-preview/sdk/
+
+# Stray Windows device-name file
+NUL
+nul
+
+# Regenerable inputs of the Blender plate render (python tools/panel_paint.py writes them; 3.8 MB each, 42 MB in all).
+# The baked plates (plate_*.png) and the key caps are what the skin build needs, and they stay in git.
+tools/chassis/print_*.png
+
+# Generated previews that are not shown anywhere (the plain page previews are kept)
+docs/skin-preview/*Q-Link frames*.png
+tools/chassis/draft_*
