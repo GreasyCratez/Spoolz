@@ -92,6 +92,38 @@ int main(int, char** a)
     std::rename((std::string(a[2]) + "/Sub/Deep.wav").c_str(), (std::string(a[2]) + "/Sub/gone.wav").c_str());
     { Rig q(entry(host)); q.d(effSetChunk, 0, size, state.data()); check(q.wait("Status", "Missing"), "a missing file is named"); std::printf("   status: %s\n", q.text("Status").c_str()); }
     { Rig q(entry(host)); q.d(effSetChunk, 0, (VstInt32)tone.size(), tone.data()); check(q.wait("Info A", "heard"), "the other project still opens"); }
+    {   // the Banks folder in the plugin's own folder, on the Bank knob: no file page needed
+        std::string plug = a[1]; for (int k = 0; k < 2; ++k) plug = plug.substr(0, plug.find_last_of('/'));
+        const auto rest = [] { std::this_thread::sleep_for(std::chrono::milliseconds(2100)); };     // the quiet after a load
+        const auto is = [](Rig& q, const char* n, const char* want) {
+            for (int k = 0; k < 60 && q.text(n) != want; ++k) q.run(.3);
+            if (q.text(n) != want) std::printf("   %s is \"%s\", wanted \"%s\"\n", n, q.text(n).c_str(), want);
+            return q.text(n) == want; };
+        const auto turn = [](Rig& q, int n) { q.set("Bank", n / 99.f); q.run(1.5); };
+        std::vector<char> kept;
+        {
+            Rig q(entry(host)); rest(); q.run(1);
+            q.d(effSetProgram, 0, q.fx->numPrograms - 1); q.run(1);
+            check(q.line("Banks") > 0, "the file page has a Banks place");
+            check(is(q, "Bank", "None"), "Bank is at None");
+            turn(q, 1); check(is(q, "Bank", "Alpha") && is(q, "Name A", "Alpha"), "Bank 1 loads the first file");
+            q.note(60, true); q.run(1); check(q.peak() > .01, "and it sounds"); q.note(60, false);
+            turn(q, 3); check(is(q, "Name A", "Beta"), "a file in a folder inside");
+            turn(q, 4); check(is(q, "Name A", "Own"), "a Banks folder straight in the plugin's folder");
+            turn(q, 2); check(q.text("Name A") == "Own" && q.text("Status").find("Cannot read") == 0, "a broken file changes nothing and says so");
+            turn(q, 70); check(q.text("Bank") == "--" && q.text("Name A") == "Own", "past the last file nothing changes");
+            q.set("Load To", .5f); q.run(.6); check(is(q, "Bank", "None") && q.text("Name B") != "Own", "Load To the other place: the knob shows what is there");
+            turn(q, 1); check(is(q, "Name B", "Alpha") && q.text("Name A") == "Own", "and loads there only");
+            q.set("Load To", 0); q.run(.6); check(is(q, "Bank", "Own") && q.text("Name A") == "Own", "back: the knob shows the first place's file, nothing reloaded");
+            void* c = nullptr; const VstIntPtr n = q.d(effGetChunk, 0, 0, &c); kept.assign((char*)c, (char*)c + n);
+        }
+        std::remove((plug + "/Content/Banks/Bad.wav").c_str());                  // the files after it move down one
+        Rig q(entry(host)); q.d(effSetChunk, 0, (VstIntPtr)kept.size(), kept.data()); q.run(1); rest(); q.run(1);
+        check(is(q, "Name A", "Own") && is(q, "Name B", "Alpha") && is(q, "Bank", "Own"), "a project brings file and knob back");
+        check((int)(q.fx->getParameter(q.fx, q.id.at("Bank")) * 99 + .5f) == 3, "the knob at the file's new number");
+        if (q.line("Spoolz Tapes")) q.pick("Spoolz Tapes");
+        check(q.pick("Tone A3"), "a file from the file page"); check(is(q, "Name A", "Tone A3") && is(q, "Bank", "None"), "puts the knob at None");
+    }
     std::printf(bad ? "FAILED\n" : "PASS\n");
     return bad != 0;
 }

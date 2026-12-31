@@ -31,6 +31,11 @@ rnd = random.Random(4)
 for n in range(5):
     wav(mine / "Hits" / ("%02d hit.wav" % n), 44100, 16, 1, lambda t: rnd.uniform(-.8, .8) * math.exp(-t * 30), .4)
 (mine / "Broken.wav").write_bytes(b"RIFF\x10\0\0\0WAVEjunkjunkjunk"); (mine / "notes.txt").write_text("x"); (mine / "song.mp3").write_bytes(b"x")
+banks = plug / "Content/Banks"
+for path, hz in ((banks / "Alpha.wav", 220), (banks / "In/Beta.WAV", 330), (plug / "Banks/Own.wav", 262)):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    wav(path, 44100, 16, 1, saw(hz), 1.5)
+(banks / "Bad.wav").write_bytes(b"RIFF\x10\0\0\0WAVEjunkjunkjunk")
 zig = find_zig(); inc = "-I" + str(sdk / "framework")
 jobs = [subprocess.Popen(zig + ["c++", "-std=c++17", "-O2", "-target", "x86_64-linux-gnu.2.31", inc] + a) for a in
         (["-shared", "-fPIC", "-o", str(plug / "VST/spoolz.so"), "src/Spoolz.cpp", "-lpthread"], ["-o", str(base / "files_test"), "tests/files_test.cpp", "-ldl", "-lpthread"])]

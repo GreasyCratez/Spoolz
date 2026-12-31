@@ -18,6 +18,7 @@
 #include "sp_files.h"
 #include "sp_bank.h"
 #include "gc_preset_report.h"
+#include "gc_banks.h"
 
 #include <atomic>
 #include <chrono>
@@ -63,7 +64,7 @@ class Spoolz : public mpc::Plugin
         i.name = "Spoolz";
         i.vendor = "GreasyCratez";
         i.uniqueId = MPC_FOURCC('S', 'p', 'o', 'l');   // == "uid" in plugin.json
-        i.version = 2020;                               // 0.2.2
+        i.version = 2030;                               // 0.2.3
         i.isInstrument = true;
         i.numInputs = 0;
         i.numOutputs = 2;
@@ -81,6 +82,7 @@ public:
             mpc::Param d = descriptor(j);
             if (j >= kSound || j == kbrowse || j == kloadto) d.automatable = false;
             d.unit.clear();                                 // it is part of the text (formatValue), so no host shows it twice
+            if (j == kbank) d.automatable = true;          // the Bank knob: all a host without a touch screen needs
             addParam(d);
             seed[(size_t)j] = d.def;
         }
@@ -92,6 +94,7 @@ public:
         }
         pluginDir_ = pluginFolder();   // (not mpc::pluginFolder(): its static crashes at unload)
         quietUntil_.store(nowMs() + 2000);
+        shelf_.look(pluginDir_);
         openFolder("", "");
         engine_->prepare(44100.0f);
         syncKeys();
@@ -190,6 +193,7 @@ public:
 
     bool formatValue(int j, float v, std::string& out) override
     {
+        if (j == kbank) { out = shelf_.text((int)std::lround(v)); return true; }
         char b[64];
         auto text = [&](const std::string& s) { std::lock_guard<std::mutex> lk(txt_); out = s; return true; };
         auto print = [&](const char* f, double x) { std::snprintf(b, sizeof b, f, x); out = b; return true; };
@@ -390,8 +394,9 @@ private:
             delete retired_.exchange(nullptr, std::memory_order_acq_rel);
             if (!picking_.load(std::memory_order_acquire))
             {
-                if (restored_.exchange(false, std::memory_order_acq_rel)) { restored(); tapesTick(true); }
+                if (restored_.exchange(false, std::memory_order_acq_rel)) { bankShown_.clear(); restored(); tapesTick(true); }
                 browserTick();
+                banksTick();
                 tapesTick(false);
             }
             lk.lock();
@@ -494,7 +499,8 @@ private:
         }
         std::string name = stem(path);
         const bool folder = !endsWithCI(path, ".wav");
-        const std::string found = folder ? path : relocate(path, pluginDir_);
+        std::string found = folder ? path : relocate(path, pluginDir_);
+        if (!folder && found.empty()) { shelf_.look(pluginDir_); found = shelf_.path(shelf_.find(path)); }    // the plugin was moved
         std::vector<BrowseEntry> files;
         if (folder) { name = baseName(path); files = listFolder(path, true); if (files.empty()) files = listFolder(relocateFolder(path, pluginDir_), true); }
         say(knamea + t, name_[t], fitText(name, 20));
@@ -562,6 +568,30 @@ private:
         sayStatus("Track " + track + ": " + fitText(name, 24));
         out = made;
         return true;
+    }
+
+    // The Bank knob: a file of the plugin's Banks folder goes on the track Load To names. It follows what is there.
+    void banksTick()
+    {
+        const int n = bankKnob_.turned((int)std::lround(get(kbank)), nowMs() < quietUntil_.load(std::memory_order_relaxed));
+        if (n == 0 && shelf_.look(pluginDir_)) mark(kbank);                       // back at None: look for new files
+        const std::string file = n > 0 ? shelf_.path(n) : std::string();
+        const int t = pick(get(kloadto), 3);
+        if (!file.empty())
+        {
+            Audio a;
+            if (loadWav(file, 0.0f, kMaxSeconds, a)) loadUser(t, file);
+            else sayStatus("Cannot read " + fitText(stem(file), 24));
+        }
+        if (!bankKnob_.idle()) return;
+        std::string there;                                                       // the player's file on that track
+        if ((int)std::lround(get(kTape[t])) == 0) { std::lock_guard<std::mutex> lk(txt_); there = user_[t]; }
+        const std::string now = std::to_string(t) + there;
+        if (now == bankShown_) return;
+        bankShown_ = now;
+        const int place = shelf_.find(there);
+        put(kbank, (float)place); bankKnob_.set(place);
+        mark(kbank);                                                             // the same number may have another name now
     }
 
     // ----- browser: seven lines around the cursor, any of them can be touched ---------------------------------------------
@@ -707,6 +737,7 @@ private:
     int64_t seenAt_ = 0;
     uint32_t serial_[3] = {};
     int printing_ = -1;
+    gcbanks::Shelf shelf_{ gcbanks::wav }; gcbanks::Knob bankKnob_; std::string bankShown_;
     std::vector<BrowseEntry> brList_;
     std::string brDir_;
     int brCursor_ = 0, lastBrowse_ = 0;

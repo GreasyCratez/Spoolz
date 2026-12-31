@@ -298,6 +298,9 @@ def build_page(name):
                 cell(i, q, WARM)
         groups.append([i for i, _ in col])
         boxes.append(rect(fx0 + 3, G.ROW0 - 3, fx1 - fx0 - 6, G.PITCH * (len(col) - 1) + G.CELL_H + 6))
+    if name == "LOAD":   # Bank beside Load To on the Q-Links (all a host without a touch screen has); Browse goes to the third column
+        groups = [[ID["bank"], ID["loadto"]] + [i for i in groups[0] if i not in (ID["loadto"], ID["browse"])], groups[1], [ID["browse"]]]
+        assert len(groups[0]) == 4
     finish(name, groups, boxes)
 
 

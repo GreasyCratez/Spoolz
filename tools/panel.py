@@ -6,7 +6,7 @@ Q-Link column each parameter is on, and src/sp_params.h for the engine. tools/ma
 import json
 import pathlib
 
-VERSION = "0.2.2"
+VERSION = "0.2.3"
 UID = "Spol"
 DESCRIPTION = (
     "Tape-replay keyboard. Every key pulls its own eight-second strip of tape past a playback head, with the motor, "
@@ -187,6 +187,9 @@ for t in "abc":
     add("lamp" + t, "Lamp " + t.upper(), 0, 0, 2, "", "int")        # off, playing, being printed
 for n in range(KEYS35):
     add("k%02d" % (n + 1), "Key %02d" % (n + 1), 0, 0, FRAMES - 1, "", "int")
+
+# 0.2.3: a file of the Banks folder on a knob, for hosts without a touch screen. 0 = none. Appended last: the order is permanent
+add("bank", "Bank", 0, 0, 99, "", "int")
 
 ID = {p[0]: i for i, p in enumerate(params)}
 assert len(ID) == len(params), "duplicate id"

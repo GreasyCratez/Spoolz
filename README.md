@@ -52,6 +52,8 @@ Then make it fit, on **PRINT** (F3):
 - A project remembers where your file is, not the audio, so keep it there. The same folder and name on another drive is
   found too; if the file is gone, the status line says so.
 
+**Or without a touch screen:** put the files in `Content/Banks` inside the plugin folder. On LOAD, set **Load To** (Track A, B or C) and turn **Bank** to a file: it loads there at once. Added files? Turn the knob back to None and it looks again. Updating the plugin replaces that folder, so keep a copy of your files.
+
 ## Pages (vertical Q-Link columns of four)
 
 | Key | Page | What is on it |
@@ -99,6 +101,7 @@ neither. How it works inside: [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Changes
 
+- **0.2.3**: a `Banks` folder inside the plugin folder, with a Bank knob on the LOAD Q-Links, so your files load without a touch screen. Tested on the MPC Key 61 (MPC OS 3.11.0.12).
 - **0.2.2**: the reverb is balanced: both sides of the tail have the same level on every held note, and the tail is slightly
   denser. Where the tail meets the dry sound a few notes can still lean.
   Factory programs levelled again.
